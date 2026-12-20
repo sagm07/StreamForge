@@ -1,15 +1,34 @@
 # StreamForge
 
-### Distributed Event Streaming, Engineered from First Principles.
+### A Distributed Event Streaming Platform Built from First Principles
 
-StreamForge is a distributed event streaming platform built from scratch in Java 21. It explores the engineering principles behind reliable messaging infrastructure, including persistent log storage, broker coordination, replication, fault tolerance, and concurrent message processing.
+StreamForge is a distributed event streaming system implemented from scratch in Java 21. It explores the engineering foundations of reliable messaging infrastructure, including persistent storage, broker coordination, replication, leader election, fault recovery, and concurrent message processing.
 
-The project is designed around a three-broker architecture, with an emphasis on correctness, consistency, and measurable performance.
+The project uses a multi-broker architecture and focuses on correctness, consistency, fault tolerance, and measurable performance.
 
-**Status:** Active Development  
-**Current Milestone:** M1 - Storage Engine  
-**Language:** Java 21  
-**Build System:** Gradle
+<p align="center">
+  <strong>Java 21 · Gradle · Java NIO · TCP · JUnit 5</strong>
+</p>
+
+---
+
+## Project Status
+
+| Attribute | Status |
+|---|---|
+| Language | Java 21 |
+| Build system | Gradle |
+| Architecture | Multi-broker |
+| Brokers | 3 |
+| M1 - Storage Engine | Implemented |
+| M2 - Network Transport | Implemented |
+| M3 - Single Broker | Implemented |
+| M4 - Cluster Coordination | Implemented; remediation underway |
+| M5 - Replication and Failover | Implemented; remediation underway |
+| M6 - Consumer Groups | Planned |
+| M7 - Deployment and Benchmarking | Planned |
+
+**Current focus:** Correctness remediation across cluster coordination and replication before proceeding to consumer groups.
 
 ---
 
@@ -18,10 +37,10 @@ The project is designed around a three-broker architecture, with an emphasis on 
 - [Overview](#overview)
 - [Architecture](#architecture)
 - [Core Components](#core-components)
-- [Technical Design](#technical-design)
+- [Distributed Systems Design](#distributed-systems-design)
 - [Technology Stack](#technology-stack)
 - [Development Roadmap](#development-roadmap)
-- [Testing Strategy](#testing-strategy)
+- [Testing and Reliability](#testing-and-reliability)
 - [Performance Evaluation](#performance-evaluation)
 - [Getting Started](#getting-started)
 - [Project Structure](#project-structure)
@@ -32,129 +51,135 @@ The project is designed around a three-broker architecture, with an emphasis on 
 
 ## Overview
 
-StreamForge aims to provide the core infrastructure required to publish, persist, replicate, and consume distributed event streams.
+StreamForge implements the core mechanisms required to publish, persist, replicate, and consume distributed event streams.
 
-The system is being developed around the following capabilities:
+The system is designed around:
 
-- Persistent append-only message storage.
-- Partition-based event organisation.
+- Persistent append-only message logs.
+- Partition-based message organisation.
 - Offset-based message retrieval.
-- TCP-based client and broker communication.
+- Custom TCP-based communication.
+- Multi-broker cluster coordination.
+- Majority-based controller election.
 - Leader-follower replication.
-- Majority-based leader election.
-- Consumer group coordination.
-- Broker failure detection and recovery.
-- Performance monitoring and benchmarking.
+- High-watermark and in-sync replica tracking.
+- Epoch-based leadership fencing.
+- Partition failover and log reconciliation.
+- Consumer group coordination (planned).
 
-Rather than relying on an existing message broker, StreamForge implements its core storage, networking, coordination, and replication mechanisms independently.
+Rather than using Apache Kafka as an underlying broker, StreamForge implements its own storage, transport, coordination, and replication mechanisms.
 
 ## Architecture
 
-The target architecture consists of three independently running broker processes.
+The target deployment consists of three independently running broker processes.
 
 ```text
-                  PRODUCERS
-                      |
-                      v
-             +------------------+
-             |   StreamForge    |
-             |     Cluster      |
-             +------------------+
-                 /    |    \
-                /     |     \
-               v      v      v
-          +--------+--------+--------+
-          | Broker | Broker | Broker |
-          |   1    |   2    |   3    |
-          |        |        |        |
-          | Leader | Replica| Replica|
-          +--------+--------+--------+
-                \     |     /
-                 \    |    /
-                      v
-                  CONSUMERS
+                    PRODUCERS
+                        |
+                        v
+              +-------------------+
+              |    StreamForge    |
+              |      Cluster      |
+              +-------------------+
+                   /    |    \
+                  /     |     \
+                 v      v      v
+            +--------+--------+--------+
+            | Broker | Broker | Broker |
+            |   1    |   2    |   3    |
+            |        |        |        |
+            | Leader |Replica |Replica |
+            +--------+--------+--------+
+                  \     |     /
+                   \    |    /
+                        v
+                    CONSUMERS
 ```
 
-The architecture separates message storage, network communication, broker execution, cluster coordination, replication, and consumer coordination.
-
-The design prioritises safe leadership transitions and explicit consistency guarantees. Writes should be rejected whenever the cluster cannot establish a valid leadership decision.
+The architecture separates storage, networking, broker execution, cluster coordination, replication, and client operations into independently testable modules.
 
 ## Core Components
 
 | Component | Responsibility |
 |---|---|
-| Common | Shared data models, configuration and utilities |
-| Storage Engine | Append-only logs, segments, offset indexing and recovery |
-| Network Layer | TCP transport, protocol framing and request handling |
-| Broker Runtime | Message ingestion, partition management and request execution |
-| Cluster Coordinator | Membership, heartbeats and leader election |
-| Replication Engine | Follower synchronisation, replica progress and failover |
-| Consumer Coordinator | Group membership, partition assignment and offset commits |
-| Observability | Metrics, diagnostics and performance instrumentation |
+| Common | Shared records, configuration, protocol models and errors |
+| Storage | Append-only logs, segments, indexing and recovery |
+| Network | TCP transport and network I/O |
+| Broker | Topic management, partitions and request execution |
+| Cluster Coordinator | Membership, heartbeats and controller election |
+| Replication | Replica fetching, progress tracking and failover |
+| Client | Producer and consumer communication |
+| Tests | Unit, integration and failure-scenario testing |
+| Benchmark | Performance evaluation |
 
-## Technical Design
+## Distributed Systems Design
 
-### 1. Storage Engine
+### 1. Persistent Storage
 
-The storage layer is designed around an append-only log architecture.
+The storage engine uses an append-only log architecture.
 
-Key design areas:
+Key mechanisms:
 
-- Sequential disk writes.
+- Sequential message appends.
 - Segment-based log organisation.
+- Monotonically increasing offsets.
 - Offset indexing.
-- Message serialization and deserialization.
-- Recovery after broker restarts.
-- Handling partial writes and corrupted records.
+- Persistent storage and recovery.
+- Log truncation and checkpoint handling.
 
-### 2. Network Communication
+### 2. Network Transport
 
-Broker and client communication will use TCP-based transport.
+The network layer provides TCP-based communication between clients and brokers.
 
-Key design areas:
+Key mechanisms:
 
 - Request and response framing.
-- Message serialization.
-- Connection lifecycle management.
-- Java NIO-based network I/O.
+- Protocol encoding and decoding.
+- Connection management.
+- Java NIO-based I/O.
 - Request validation and error handling.
 
-### 3. Replication and Consistency
+### 3. Cluster Coordination
 
-The target replication architecture uses leader-follower replication with pull-based follower synchronisation.
+The cluster uses a three-broker architecture with majority-based controller election.
 
-Key design areas:
+Key mechanisms:
 
-- Replica progress tracking.
-- In-sync replica management.
-- Replication acknowledgements.
-- Message commitment semantics.
-- Epoch-based stale-leader fencing.
-- Recovery of lagging replicas.
-
-### 4. Cluster Coordination
-
-The initial cluster design uses three brokers and majority-based leadership election.
-
-Key design areas:
-
-- Majority quorum of two out of three brokers.
-- Monotonically increasing leadership terms.
+- Broker membership.
 - Heartbeat-based failure detection.
-- Stale-leader rejection.
-- Safe write rejection during uncertain leadership transitions.
+- Majority quorum.
+- Persistent election terms.
+- Controller election.
+- Epoch-based stale-leader fencing.
 
-### 5. Consumer Coordination
+### 4. Replication and Failover
 
-The consumer layer is designed around partition-based message consumption.
+The replication engine uses leader-follower replication with pull-based follower synchronisation.
 
-Key design areas:
+Key mechanisms:
 
-- Consumer group membership.
-- Partition assignment and reassignment.
-- Offset tracking.
-- Offset commits.
-- Consumer recovery.
+- ReplicaFetcher for follower data retrieval.
+- Replica progress tracking.
+- High-watermark advancement.
+- In-sync replica tracking.
+- Leader epoch management.
+- Divergent log truncation.
+- Partition failover.
+
+The implementation is undergoing additional adversarial review and regression testing to strengthen correctness under network partitions, broker failures, and leadership transitions.
+
+### 5. Consumer Groups
+
+Consumer group coordination is the next planned implementation milestone.
+
+Planned capabilities:
+
+- Consumer registration and membership.
+- Group coordination.
+- Partition assignment.
+- Consumer rebalancing.
+- Offset commits and retrieval.
+- Consumer failure recovery.
 
 ---
 
@@ -162,58 +187,65 @@ Key design areas:
 
 | Technology | Purpose |
 |---|---|
-| Java 21 | Core system implementation |
-| Gradle | Build automation and dependency management |
+| Java 21 | Core implementation |
+| Gradle | Build automation |
 | Java NIO | Network I/O |
-| TCP | Client and inter-broker communication |
-| JUnit 5 | Unit and integration testing |
-| Docker | Containerisation |
-| Docker Compose | Multi-broker deployment |
-| Prometheus | Metrics collection |
-| Grafana | Monitoring and visualisation |
-| Python | Benchmarking and data analysis |
+| TCP | Client and broker communication |
+| JUnit 5 | Testing |
+| Docker | Containerisation (planned) |
+| Docker Compose | Cluster deployment (planned) |
+| Prometheus | Metrics collection (planned) |
+| Grafana | Monitoring and visualisation (planned) |
+| Python | Benchmarking and analysis |
 
 ---
 
 ## Development Roadmap
 
-Development is divided into seven milestones.
-
 | Milestone | Scope | Status |
 |---|---|---|
-| M1 | Persistent Storage Engine | In Progress |
-| M2 | Network Transport and Protocol | Planned |
-| M3 | Single Broker Runtime | Planned |
-| M4 | Cluster Coordination and Election | Planned |
-| M5 | Replication and Failover | Planned |
+| M1 | Persistent Storage Engine | Implemented |
+| M2 | Network Transport and Protocol | Implemented |
+| M3 | Single Broker Runtime | Implemented |
+| M4 | Cluster Formation and Election | Implemented; remediation |
+| M5 | Replication and Failover | Implemented; remediation |
 | M6 | Consumer Groups | Planned |
-| M7 | Deployment, Observability and Benchmarking | Planned |
+| M7 | Deployment and Benchmarking | Planned |
 
-Each milestone has defined acceptance criteria. Subsequent components will build on the correctness and functionality established by earlier milestones.
+Milestones are validated through implementation reviews, regression tests, and integration testing.
 
-## Testing Strategy
+---
 
-Testing will cover both normal operating conditions and failure scenarios.
+## Testing and Reliability
 
-Planned test coverage includes:
+Testing covers core functionality, concurrency, and distributed failure scenarios.
 
-- Concurrent message producers.
-- Concurrent message consumers.
-- Message ordering within partitions.
-- Offset persistence and recovery.
-- Partial disk writes.
-- Broker crashes and restarts.
-- Network disconnections.
-- Replication lag.
-- Leader election and stale-leader fencing.
-- Consumer recovery and reassignment.
-- Resource management and concurrency safety.
+Existing test coverage includes:
 
-Unit tests, integration tests, and fault-injection tests will be used to validate system behaviour.
+- Record encoding and decoding.
+- Append and read correctness.
+- Offset management.
+- Storage recovery.
+- Network protocol handling.
+- Topic creation and metadata.
+- Producer and consumer operations.
+- Multi-partition processing.
+- Concurrent producers.
+- Replica synchronisation.
+- High-watermark advancement.
+- Leader failure and failover.
+- Leader epoch handling.
+- ISR membership changes.
+
+The original implementation reported 224 passing tests. Subsequent remediation work has introduced additional regression tests.
+
+Test counts and reliability claims should be updated against the latest verified full test run.
+
+---
 
 ## Performance Evaluation
 
-Performance will be evaluated through reproducible workloads and benchmarks.
+Performance evaluation is planned around reproducible workloads.
 
 | Metric | Measurement |
 |---|---|
@@ -225,9 +257,9 @@ Performance will be evaluated through reproducible workloads and benchmarks.
 | Resource utilisation | CPU and memory |
 | Storage performance | Disk throughput |
 
-Benchmark reports will document the workload, environment, configuration, methodology, and measured results.
+Benchmark results will be documented with workload characteristics, hardware configuration, and test methodology.
 
-No performance figures will be reported without reproducible measurements.
+No performance claims are made without measured results.
 
 ---
 
@@ -239,7 +271,7 @@ No performance figures will be reported without reproducible measurements.
 - Git
 - Docker (for future cluster deployment)
 
-Gradle is managed through the project's Gradle Wrapper.
+The project uses the Gradle Wrapper.
 
 ### Clone the Repository
 
@@ -248,15 +280,15 @@ git clone https://github.com/sagm07/StreamForge.git
 cd StreamForge
 ```
 
-### Verify Java Installation
+### Verify Java
 
 ```bash
 java -version
 ```
 
-Ensure that Java 21 is installed and configured.
+Ensure Java 21 is installed.
 
-### Build the Project
+### Build
 
 **Windows:**
 
@@ -284,13 +316,9 @@ Ensure that Java 21 is installed and configured.
 ./gradlew test
 ```
 
-Detailed instructions for running individual brokers, configuring topics, producing messages, and deploying the cluster will be added as those capabilities become available.
-
 ---
 
 ## Project Structure
-
-The intended repository organisation is:
 
 ```text
 StreamForge/
@@ -298,26 +326,20 @@ StreamForge/
 ├── common/
 ├── storage/
 ├── network/
-├── protocol/
 ├── broker/
-├── coordinator/
 ├── client/
-│   ├── producer/
-│   └── consumer/
-│
 ├── tests/
 ├── benchmark/
+│
+├── gradle/
+│   └── wrapper/
 │
 ├── docs/
 │   ├── architecture/
 │   ├── decisions/
 │   ├── protocol/
-│   └── benchmarks/
+│   └── reviews/
 │
-├── config/
-├── docker/
-│
-├── gradle/
 ├── build.gradle
 ├── settings.gradle
 ├── gradlew
@@ -325,21 +347,19 @@ StreamForge/
 └── README.md
 ```
 
-The module structure will evolve as implementation progresses.
+The structure reflects the separation of core infrastructure components and their tests.
 
 ---
 
 ## Engineering Principles
 
-StreamForge follows a set of engineering principles throughout development:
-
-- **Correctness first:** Prioritise data integrity and well-defined behaviour.
-- **Explicit concurrency:** Make shared state and synchronisation boundaries clear.
-- **Fault awareness:** Design for failures rather than assuming uninterrupted operation.
-- **Consistency:** Define guarantees before implementing distributed operations.
-- **Modularity:** Keep storage, networking, coordination, and broker execution independently testable.
-- **Measurability:** Validate performance through reproducible benchmarks.
-- **Maintainability:** Document architectural decisions and technical trade-offs.
+- **Correctness first:** Prioritise data integrity and well-defined system behaviour.
+- **Explicit consistency:** Define leadership, replication, and commitment guarantees.
+- **Fault awareness:** Design for broker failures and network interruptions.
+- **Concurrency safety:** Make shared state and synchronisation boundaries explicit.
+- **Modularity:** Keep infrastructure components independently testable.
+- **Measurability:** Use reproducible benchmarks instead of unsupported performance claims.
+- **Maintainability:** Document architectural decisions and engineering trade-offs.
 
 ## Scope and Limitations
 
@@ -347,11 +367,18 @@ StreamForge is an independent distributed systems engineering project.
 
 It is not currently a production-ready messaging platform or a drop-in replacement for Apache Kafka.
 
-The architecture describes the intended system. Individual capabilities will be considered implemented only after their corresponding code, tests, and acceptance criteria are complete.
+The implementation is being validated incrementally, with additional work planned for consumer coordination, deployment, observability, performance evaluation, and distributed failure testing.
 
-Reliability, consistency, and performance claims will be supported by implementation evidence and reproducible testing.
+Reliability and consistency guarantees will be documented only when supported by implementation and reproducible tests.
 
 ---
 
-**StreamForge**  
+## License
+
+To be determined.
+
+---
+
+**StreamForge**
+
 *Distributed event streaming, engineered from first principles.*
