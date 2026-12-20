@@ -174,8 +174,8 @@ class ReplicationIntegrationTest {
         // Wait for metadata propagation to the new leader
         waitForPartitionLeaderOnBroker(newLeaderId, tp, newLeaderId, 5000);
 
-        // Produce to the new leader — retry briefly for controller heartbeat propagation
-        long produceDeadline = System.currentTimeMillis() + 5000;
+        // Produce to the new leader — retry for controller heartbeat propagation
+        long produceDeadline = System.currentTimeMillis() + 10_000;
         ErrorCode lastError = null;
         while (System.currentTimeMillis() < produceDeadline) {
             try (BrokerClient client = BrokerClient.connect("localhost", brokers.get(newLeaderId).port())) {

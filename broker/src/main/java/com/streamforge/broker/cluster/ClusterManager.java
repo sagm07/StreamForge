@@ -292,6 +292,8 @@ public final class ClusterManager implements Closeable {
                     && electionState.currentTerm() == newTerm) {
                 role = BrokerRole.CONTROLLER;
                 controllerId = brokerId;
+                long minVersion = appliedMetadataVersion + 1;
+                metadataVersion.updateAndGet(v -> Math.max(v, minVersion));
                 wonElection = true;
             } else if (role == BrokerRole.CANDIDATE) {
                 role = BrokerRole.FOLLOWER;

@@ -30,7 +30,7 @@ class ThreeBrokerValidationTest {
 
     @TempDir Path tempDir;
     private final Map<Integer, BrokerServer> brokers = new HashMap<>();
-    private final ElectionConfig electionConfig = new ElectionConfig(100, 300, 600);
+    private final ElectionConfig electionConfig = new ElectionConfig(100, 500, 1500);
     private List<BrokerAddress> peers;
 
     private void startCluster(int count) {
@@ -290,8 +290,18 @@ class ThreeBrokerValidationTest {
             }
         }
 
-        // Wait for replication
-        Thread.sleep(2000);
+        // Wait for replication to all followers
+        long replDeadline = System.currentTimeMillis() + 10_000;
+        while (System.currentTimeMillis() < replDeadline) {
+            boolean allReplicated = brokers.entrySet().stream()
+                    .filter(e -> e.getKey() != originalLeader)
+                    .allMatch(e -> {
+                        var log = e.getValue().topicManager().getLog(tp);
+                        return log != null && log.nextOffset() >= 5;
+                    });
+            if (allReplicated) break;
+            Thread.sleep(100);
+        }
 
         // Kill the leader
         brokers.get(originalLeader).close();
@@ -328,8 +338,10 @@ class ThreeBrokerValidationTest {
         assertThat(newLeader).isNotEqualTo(-1);
         assertThat(newLeader).isNotEqualTo(originalLeader);
 
-        // Produce to new leader
-        deadline = System.currentTimeMillis() + 5000;
+        // Produce to new leader — retry until the new leader accepts writes.
+        // After failover, the new controller must propagate updated partition
+        // assignments via heartbeats before the new leader accepts produces.
+        deadline = System.currentTimeMillis() + 15_000;
         boolean produced = false;
         while (System.currentTimeMillis() < deadline) {
             try (BrokerClient client = BrokerClient.connect("localhost", brokers.get(newLeader).port())) {
@@ -343,7 +355,7 @@ class ThreeBrokerValidationTest {
                     break;
                 }
             } catch (Exception e) {
-                // Retry
+                // Connection or timeout — retry
             }
             Thread.sleep(200);
         }

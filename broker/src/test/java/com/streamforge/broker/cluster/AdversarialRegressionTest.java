@@ -222,8 +222,20 @@ class AdversarialRegressionTest {
             }
         }
 
-        // Wait for replication
-        Thread.sleep(2000);
+        // Wait for replication to ALL followers (any could become the new leader)
+        final TopicPartition tpRef = tp;
+        final int victimRef = victimId;
+        long replDeadline = System.currentTimeMillis() + 10_000;
+        while (System.currentTimeMillis() < replDeadline) {
+            boolean allReplicated = true;
+            for (int i = 0; i < brokers.size(); i++) {
+                if (i == victimRef) continue;
+                var log = brokers.get(i).topicManager().getLog(tpRef);
+                if (log == null || log.nextOffset() < 5) { allReplicated = false; break; }
+            }
+            if (allReplicated) break;
+            Thread.sleep(100);
+        }
 
         // Kill the partition leader → controller elects new leader at epoch 2
         brokers.get(victimId).close();
@@ -377,8 +389,18 @@ class AdversarialRegressionTest {
             }
         }
 
-        // Wait for replication to complete
-        Thread.sleep(3000);
+        // Wait for replication to complete on at least one follower
+        long replDeadline2 = System.currentTimeMillis() + 10_000;
+        while (System.currentTimeMillis() < replDeadline2) {
+            boolean anyReplicated = false;
+            for (int i = 0; i < 3; i++) {
+                if (i == leaderId) continue;
+                var log2 = brokers.get(i).topicManager().getLog(tp);
+                if (log2 != null && log2.nextOffset() >= 10) { anyReplicated = true; break; }
+            }
+            if (anyReplicated) break;
+            Thread.sleep(100);
+        }
 
         // Verify every follower's log has strictly contiguous offsets with matching data
         for (int i = 0; i < 3; i++) {
