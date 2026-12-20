@@ -1,0 +1,31 @@
+﻿# Gradle
+.gradle/
+**/build/
+
+# Java
+*.class
+*.jar
+hs_err_pid*.log
+replay_pid*.log
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.swp
+
+# Secrets
+.env
+.env.*
+!.env.example

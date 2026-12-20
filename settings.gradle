@@ -1,0 +1,9 @@
+rootProject.name = 'streamforge'
+
+include 'common'
+include 'storage'
+include 'network'
+include 'broker'
+include 'client'
+include 'tests'
+include 'benchmark'

@@ -1,0 +1,7 @@
+dependencies {
+    testImplementation project(':common')
+    testImplementation project(':storage')
+    testImplementation project(':network')
+    testImplementation project(':broker')
+    testImplementation project(':client')
+}

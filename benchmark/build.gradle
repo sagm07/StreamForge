@@ -1,0 +1,7 @@
+dependencies {
+    implementation project(':common')
+    implementation project(':storage')
+    implementation project(':network')
+    implementation project(':broker')
+    implementation project(':client')
+}

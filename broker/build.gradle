@@ -1,0 +1,6 @@
+dependencies {
+    implementation project(':common')
+    implementation project(':storage')
+    implementation project(':network')
+    testImplementation project(':client')
+}
