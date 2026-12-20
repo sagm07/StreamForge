@@ -1,0 +1,54 @@
+services:
+  broker-0:
+    build: .
+    environment:
+      BROKER_ID: "0"
+      CLIENT_PORT: "9090"
+      CLUSTER_PORT: "9190"
+      DATA_DIR: "/data"
+      PEERS: "0:broker-0:9190,1:broker-1:9191,2:broker-2:9192"
+    ports:
+      - "9090:9090"
+    volumes:
+      - data-0:/data
+    networks:
+      - streamforge
+
+  broker-1:
+    build: .
+    environment:
+      BROKER_ID: "1"
+      CLIENT_PORT: "9091"
+      CLUSTER_PORT: "9191"
+      DATA_DIR: "/data"
+      PEERS: "0:broker-0:9190,1:broker-1:9191,2:broker-2:9192"
+    ports:
+      - "9091:9091"
+    volumes:
+      - data-1:/data
+    networks:
+      - streamforge
+
+  broker-2:
+    build: .
+    environment:
+      BROKER_ID: "2"
+      CLIENT_PORT: "9092"
+      CLUSTER_PORT: "9192"
+      DATA_DIR: "/data"
+      PEERS: "0:broker-0:9190,1:broker-1:9191,2:broker-2:9192"
+    ports:
+      - "9092:9092"
+    volumes:
+      - data-2:/data
+    networks:
+      - streamforge
+
+volumes:
+  data-0:
+  data-1:
+  data-2:
+
+networks:
+  streamforge:
+    driver: bridge

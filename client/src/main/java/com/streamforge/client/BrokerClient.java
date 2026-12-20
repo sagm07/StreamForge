@@ -3,18 +3,13 @@ package com.streamforge.client;
 import com.streamforge.common.protocol.ApiKeys;
 import com.streamforge.common.protocol.RequestHeader;
 import com.streamforge.common.protocol.ResponseHeader;
-import com.streamforge.common.protocol.request.CreateTopicRequest;
-import com.streamforge.common.protocol.request.FetchRequest;
-import com.streamforge.common.protocol.request.MetadataRequest;
-import com.streamforge.common.protocol.request.ProduceRequest;
-import com.streamforge.common.protocol.response.CreateTopicResponse;
-import com.streamforge.common.protocol.response.FetchResponse;
-import com.streamforge.common.protocol.response.MetadataResponse;
-import com.streamforge.common.protocol.response.ProduceResponse;
+import com.streamforge.common.protocol.request.*;
+import com.streamforge.common.protocol.response.*;
 import com.streamforge.network.transport.NioClient;
 
 import java.io.Closeable;
 import java.nio.ByteBuffer;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class BrokerClient implements Closeable {
@@ -56,6 +51,41 @@ public final class BrokerClient implements Closeable {
         ByteBuffer response = sendRequest(ApiKeys.METADATA, body);
         ResponseHeader.readFrom(response);
         return MetadataResponse.deserialize(response);
+    }
+
+    public JoinGroupResponse joinGroup(String groupId, String memberId, List<String> topics) {
+        ByteBuffer body = new JoinGroupRequest(groupId, memberId, topics).serialize();
+        ByteBuffer response = sendRequest(ApiKeys.JOIN_GROUP, body);
+        ResponseHeader.readFrom(response);
+        return JoinGroupResponse.deserialize(response);
+    }
+
+    public SyncGroupResponse syncGroup(SyncGroupRequest request) {
+        ByteBuffer body = request.serialize();
+        ByteBuffer response = sendRequest(ApiKeys.SYNC_GROUP, body);
+        ResponseHeader.readFrom(response);
+        return SyncGroupResponse.deserialize(response);
+    }
+
+    public LeaveGroupResponse leaveGroup(String groupId, String memberId) {
+        ByteBuffer body = new LeaveGroupRequest(groupId, memberId).serialize();
+        ByteBuffer response = sendRequest(ApiKeys.LEAVE_GROUP, body);
+        ResponseHeader.readFrom(response);
+        return LeaveGroupResponse.deserialize(response);
+    }
+
+    public OffsetCommitResponse commitOffsets(OffsetCommitRequest request) {
+        ByteBuffer body = request.serialize();
+        ByteBuffer response = sendRequest(ApiKeys.OFFSET_COMMIT, body);
+        ResponseHeader.readFrom(response);
+        return OffsetCommitResponse.deserialize(response);
+    }
+
+    public OffsetFetchResponse fetchOffsets(OffsetFetchRequest request) {
+        ByteBuffer body = request.serialize();
+        ByteBuffer response = sendRequest(ApiKeys.OFFSET_FETCH, body);
+        ResponseHeader.readFrom(response);
+        return OffsetFetchResponse.deserialize(response);
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.streamforge.broker;
 import com.streamforge.broker.cluster.BrokerAddress;
 import com.streamforge.broker.cluster.ClusterManager;
 import com.streamforge.broker.cluster.ClusterRequestHandler;
+import com.streamforge.broker.consumer.ConsumerGroupManager;
 import com.streamforge.broker.election.ElectionConfig;
 import com.streamforge.broker.election.ElectionState;
 import com.streamforge.broker.handler.RequestDispatcher;
@@ -30,6 +31,7 @@ public final class BrokerServer implements Closeable {
     private ClusterManager clusterManager;
     private ReplicaFetcher replicaFetcher;
     private ReplicaManager replicaManager;
+    private ConsumerGroupManager consumerGroupManager;
     private int brokerId = -1;
 
     private BrokerServer(TopicManager topicManager, RequestDispatcher dispatcher,
@@ -44,10 +46,13 @@ public final class BrokerServer implements Closeable {
                 config.dataDir(), config.maxSegmentBytes(), config.indexIntervalBytes());
 
         RequestDispatcher dispatcher = new RequestDispatcher(topicManager);
+        ConsumerGroupManager cgm = new ConsumerGroupManager();
+        dispatcher.setConsumerGroupManager(cgm);
         NioServer clientServer = new NioServer(config.port(), dispatcher::dispatch);
         clientServer.start();
 
         BrokerServer broker = new BrokerServer(topicManager, dispatcher, clientServer);
+        broker.consumerGroupManager = cgm;
 
         if (config.peers() != null && !config.peers().isEmpty()) {
             broker.startCluster(config);
@@ -171,6 +176,10 @@ public final class BrokerServer implements Closeable {
 
     public ReplicaManager replicaManager() {
         return replicaManager;
+    }
+
+    public ConsumerGroupManager consumerGroupManager() {
+        return consumerGroupManager;
     }
 
     @Override

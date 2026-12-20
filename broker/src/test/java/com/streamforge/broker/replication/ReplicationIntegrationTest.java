@@ -174,16 +174,25 @@ class ReplicationIntegrationTest {
         // Wait for metadata propagation to the new leader
         waitForPartitionLeaderOnBroker(newLeaderId, tp, newLeaderId, 5000);
 
-        // Produce to the new leader
-        try (BrokerClient client = BrokerClient.connect("localhost", brokers.get(newLeaderId).port())) {
-            var records = List.of(
-                    new ProduceRequest.ProduceRecord(System.currentTimeMillis(),
-                            "new-key".getBytes(StandardCharsets.UTF_8),
-                            "new-val".getBytes(StandardCharsets.UTF_8))
-            );
-            ProduceResponse resp = client.produce(new ProduceRequest("produce-after-failover", 0, records));
-            assertThat(resp.errorCode()).isEqualTo(ErrorCode.NONE);
+        // Produce to the new leader — retry briefly for controller heartbeat propagation
+        long produceDeadline = System.currentTimeMillis() + 5000;
+        ErrorCode lastError = null;
+        while (System.currentTimeMillis() < produceDeadline) {
+            try (BrokerClient client = BrokerClient.connect("localhost", brokers.get(newLeaderId).port())) {
+                var records = List.of(
+                        new ProduceRequest.ProduceRecord(System.currentTimeMillis(),
+                                "new-key".getBytes(StandardCharsets.UTF_8),
+                                "new-val".getBytes(StandardCharsets.UTF_8))
+                );
+                ProduceResponse resp = client.produce(new ProduceRequest("produce-after-failover", 0, records));
+                lastError = resp.errorCode();
+                if (lastError == ErrorCode.NONE) break;
+            } catch (Exception e) {
+                // Controller may not be recognized yet
+            }
+            Thread.sleep(200);
         }
+        assertThat(lastError).isEqualTo(ErrorCode.NONE);
     }
 
     @Test

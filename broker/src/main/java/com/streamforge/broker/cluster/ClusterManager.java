@@ -285,12 +285,14 @@ public final class ClusterManager implements Closeable {
             }
         }
 
+        boolean wonElection = false;
         stateLock.lock();
         try {
             if (votes.get() >= quorumSize && role == BrokerRole.CANDIDATE
                     && electionState.currentTerm() == newTerm) {
                 role = BrokerRole.CONTROLLER;
                 controllerId = brokerId;
+                wonElection = true;
             } else if (role == BrokerRole.CANDIDATE) {
                 role = BrokerRole.FOLLOWER;
                 controllerId = -1;
@@ -300,7 +302,7 @@ public final class ClusterManager implements Closeable {
             stateLock.unlock();
         }
 
-        if (role == BrokerRole.CONTROLLER) {
+        if (wonElection) {
             sendHeartbeats();
         }
     }

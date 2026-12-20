@@ -1,3 +1,11 @@
+plugins {
+    id 'application'
+}
+
+application {
+    mainClass = 'com.streamforge.benchmark.ProduceBenchmark'
+}
+
 dependencies {
     implementation project(':common')
     implementation project(':storage')

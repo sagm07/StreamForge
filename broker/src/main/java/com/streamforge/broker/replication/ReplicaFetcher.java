@@ -109,8 +109,11 @@ public final class ReplicaFetcher implements Closeable {
 
                 if (knownEpoch != null && currentEpoch > knownEpoch) {
                     truncateToLeaderEpoch(client, tp, knownEpoch);
+                    // Update only after truncation succeeds so a failure retries next cycle
+                    knownEpochs.put(tp, currentEpoch);
+                } else if (knownEpoch == null || currentEpoch != knownEpoch) {
+                    knownEpochs.put(tp, currentEpoch);
                 }
-                knownEpochs.put(tp, currentEpoch);
 
                 long fetchOffset = fetchOffsets.getOrDefault(tp, getLocalLogEndOffset(tp));
                 FetchRequest req = new FetchRequest(tp.topic(), tp.partition(), fetchOffset, FETCH_MAX_RECORDS, brokerId);
